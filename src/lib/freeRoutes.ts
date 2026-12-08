@@ -197,16 +197,17 @@ export async function computeFreeParcelRoutes(
     }
   }
 
-  const query =
-    `/route/v1/driving/` +
+  // Public OSRM demo is car-only; walk reuses the street path with walk ETA.
+  // Prefer Vite proxy in dev; fall back to public OSRM.
+  const profiles =
+    mode === 'walk' ? (['foot', 'driving'] as const) : (['driving'] as const);
+  const pathQuery =
     `${origin.lng},${origin.lat};${destination.lng},${destination.lat}` +
     `?overview=full&geometries=geojson&alternatives=3&steps=true&annotations=false&continue_straight=false`;
-
-  // Prefer Vite proxy in dev; fall back to public OSRM
-  const endpoints = [
-    `/osrm${query}`,
-    `https://router.project-osrm.org${query}`,
-  ];
+  const endpoints = profiles.flatMap((profile) => {
+    const query = `/route/v1/${profile}/${pathQuery}`;
+    return [`/osrm${query}`, `https://router.project-osrm.org${query}`];
+  });
 
   const osrmPaths: RouteOption[] = [];
   let lastError: unknown = null;

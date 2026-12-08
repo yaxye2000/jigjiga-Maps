@@ -76,8 +76,8 @@ export default function App() {
   const [language, setLanguage] = useState<'en' | 'fr'>('en');
   const [recent, setRecent] = useState<AddressRecord[]>([]);
   const [mobileTab, setMobileTab] = useState<
-    'search' | 'directions' | 'layers' | 'explore'
-  >('search');
+    'map' | 'directions' | 'layers'
+  >('map');
 
   const matched = data?.digitizedAddresses ?? [];
   const neighborhoods = activeNeighborhoods();
@@ -136,7 +136,7 @@ export default function App() {
       setSelectedId(a.id);
       setPanelMode('details');
       setPanelCollapsed(false);
-      setMobileTab('search');
+      setMobileTab('map');
       pushRecent(a);
       zoomToParcel(a);
     },
@@ -364,13 +364,9 @@ export default function App() {
       setPanelMode('directions');
       setPanelCollapsed(false);
     }
-    if (mobileTab === 'explore') {
-      setPanelMode('explore');
-      setPanelCollapsed(false);
-    }
-    if (mobileTab === 'search') {
+    if (mobileTab === 'map') {
       setPanelMode(selected ? 'details' : 'discover');
-      setPanelCollapsed(false);
+      if (!selected) setPanelCollapsed(false);
     }
   }, [mobileTab, selected]);
 
@@ -469,7 +465,7 @@ export default function App() {
           open={layersOpen}
           onClose={() => {
             setLayersOpen(false);
-            if (mobileTab === 'layers') setMobileTab('search');
+            if (mobileTab === 'layers') setMobileTab('map');
           }}
           layers={layers}
           onLayers={setLayers}
@@ -478,50 +474,45 @@ export default function App() {
           onDistrict={onDistrict}
         />
 
-        {HAS_GOOGLE ? (
-          <MapFooter
-            mapCenter={
-              selected
-                ? { lat: selected.lat, lng: selected.lng }
-                : { lat: 9.35, lng: 42.8 }
-            }
-            route={
-              destinationRoutes?.from && destinationRoutes?.to
-                ? {
-                    origin: destinationRoutes.from,
-                    destination: destinationRoutes.to,
-                    mode: destinationRoutes.travelMode,
-                  }
-                : null
-            }
-            onDirections={onOpenDirections}
-            onShare={
-              destinationRoutes?.from && destinationRoutes?.to
-                ? () => void onShareRoute()
-                : undefined
-            }
-            shareHint={footerShareHint}
-            basemapLabel={
-              basemap === 'streets'
+        <MapFooter
+          mapCenter={
+            selected
+              ? { lat: selected.lat, lng: selected.lng }
+              : { lat: 9.35, lng: 42.8 }
+          }
+          route={
+            destinationRoutes?.from && destinationRoutes?.to
+              ? {
+                  origin: destinationRoutes.from,
+                  destination: destinationRoutes.to,
+                  mode: destinationRoutes.travelMode,
+                }
+              : null
+          }
+          onDirections={onOpenDirections}
+          onShare={
+            destinationRoutes?.from && destinationRoutes?.to
+              ? () => void onShareRoute()
+              : undefined
+          }
+          shareHint={footerShareHint}
+          basemapLabel={
+            HAS_GOOGLE
+              ? basemap === 'streets'
                 ? 'Streets · CIVIS parcels'
                 : 'Satellite · CIVIS parcels'
-            }
-          />
-        ) : (
-          <div className="jm-map-credit">
-            {basemap === 'streets'
-              ? 'OpenStreetMap · CIVIS parcels'
-              : 'Esri/Maxar · CIVIS parcels'}
-          </div>
-        )}
+              : basemap === 'streets'
+                ? 'OpenStreetMap · CIVIS parcels'
+                : 'Esri/Maxar · CIVIS parcels'
+          }
+        />
 
         <nav className="jm-mobile-nav" aria-label="Primary">
           {(
             [
-              ['search', 'Search'],
-              ['directions', 'Route'],
+              ['map', 'Map'],
+              ['directions', 'Directions'],
               ['layers', 'Layers'],
-              ['explore', 'Explore'],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -555,6 +546,7 @@ export default function App() {
               className="jm-menu-item"
               onClick={() => {
                 setPanelMode('explore');
+                setPanelCollapsed(false);
                 setMenuOpen(false);
               }}
             >

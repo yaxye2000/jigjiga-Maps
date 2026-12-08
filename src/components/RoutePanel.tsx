@@ -91,7 +91,8 @@ function exactParcel(
         upi === compact ||
         file === compact ||
         id.replace(/-/g, '') === noHyphen ||
-        upi.replace(/-/g, '') === noHyphen
+        upi.replace(/-/g, '') === noHyphen ||
+        file.replace(/-/g, '') === noHyphen
       );
     }) ?? null
   );
@@ -102,6 +103,7 @@ function looksCompleteId(q: string): boolean {
   if (!x) return false;
   if (/^(dh|jjg|p)-?\d{3,}$/i.test(x)) return true;
   if (/^\d{3,}$/.test(x)) return true;
+  if (/^[a-z0-9][\w./-]{2,}$/i.test(x)) return true;
   return false;
 }
 
@@ -111,6 +113,7 @@ function labelFor(a: AddressRecord): string {
     .join(' · ');
 }
 
+/** Ranked parcel pick from typed text — no map click required. */
 function resolveParcel(
   addresses: AddressRecord[],
   raw: string,
@@ -122,9 +125,30 @@ function resolveParcel(
   const exact = exactParcel(addresses, q);
   if (exact && exact.id !== excludeId) return exact;
 
-  if (!looksCompleteId(q)) return null;
+  const x = q.toLowerCase();
+  const compact = x.replace(/\s+/g, '');
+  const noHyphen = compact.replace(/-/g, '');
   const hits = matchParcels(addresses, q).filter((a) => a.id !== excludeId);
-  return hits.length === 1 ? hits[0] : null;
+  if (!hits.length) return null;
+
+  const prefix = hits.find((a) => {
+    const id = a.id.toLowerCase();
+    const upi = a.upi.toLowerCase();
+    const file = a.fileNo.toLowerCase();
+    return (
+      id.startsWith(x) ||
+      upi.startsWith(x) ||
+      file.startsWith(x) ||
+      id.replace(/-/g, '').startsWith(noHyphen) ||
+      upi.replace(/-/g, '').startsWith(noHyphen) ||
+      file.replace(/-/g, '').startsWith(noHyphen)
+    );
+  });
+  if (prefix) return prefix;
+
+  if (hits.length === 1) return hits[0];
+  if (looksCompleteId(q)) return hits[0];
+  return null;
 }
 
 function parcelEndpoint(a: AddressRecord): RouteEndpointInput {
@@ -183,6 +207,28 @@ function EndpointField({
     Boolean(placesEnabled && showHits && draft.trim().length >= 2),
   );
 
+  const acceptTopHit = () => {
+    const exclude = normalizeParcelQuery(excludeDraft).toLowerCase();
+    const parcel =
+      resolveParcel(addresses, draft) ??
+      hits.find(
+        (a) =>
+          a.upi.toLowerCase() !== exclude && a.id.toLowerCase() !== exclude,
+      ) ??
+      null;
+    if (parcel) {
+      onPickParcel(parcel);
+      setShowHits(false);
+      return true;
+    }
+    if (places[0]) {
+      onPickPlace(places[0]);
+      setShowHits(false);
+      return true;
+    }
+    return false;
+  };
+
   return (
     <div className={`endpoint endpoint-${accent}`}>
       <div className="endpoint-rail" aria-hidden>
@@ -237,12 +283,19 @@ function EndpointField({
               if (e.key === 'Escape') {
                 inputRef.current?.blur();
                 setShowHits(false);
+                return;
+              }
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                // Accept top match into the field — routing resolves typed IDs
+                // without requiring a map click or suggestion click.
+                if (!acceptTopHit()) setShowHits(false);
               }
             }}
             placeholder={
               placesEnabled
-                ? `Paste parcel ID or type a place…`
-                : `Paste ${role.toLowerCase()} parcel ID…`
+                ? `Type parcel ID or place — Enter to use`
+                : `Type ${role.toLowerCase()} parcel ID — Enter to use`
             }
             autoComplete="off"
             spellCheck={false}
@@ -339,7 +392,7 @@ export function RoutePanel({
   const [toDraft, setToDraft] = useState('');
   const [fromPlace, setFromPlace] = useState<PlaceHit | null>(null);
   const [toPlace, setToPlace] = useState<PlaceHit | null>(null);
-  const travelMode: TravelMode = 'car';
+  const [travelMode, setTravelMode] = useState<TravelMode>('car');
   const [localError, setLocalError] = useState<string | null>(null);
   const [fromLocked, setFromLocked] = useState(false);
   const [shareHint, setShareHint] = useState<string | null>(null);
@@ -378,6 +431,15 @@ export function RoutePanel({
     onActiveRouteId(routes.options[0].id);
   }, [routes, activeRouteId, onActiveRouteId]);
 
+  // Re-run with walk/car ETA when the user toggles mode after a successful route.
+  useEffect(() => {
+    const q = lastQuery.current;
+    if (!q || !routes) return;
+    if (q.mode === travelMode) return;
+    lastQuery.current = { ...q, mode: travelMode };
+    onCompute(q.from, q.to, travelMode);
+  }, [travelMode, routes, onCompute]);
+
   const resolveEndpoint = useCallback(
     (
       draft: string,
@@ -386,12 +448,17 @@ export function RoutePanel({
     ): RouteEndpointInput | null => {
       const parcel = resolveParcel(addresses, draft, excludeId);
       if (parcel) return parcelEndpoint(parcel);
-      if (
-        place &&
-        place.label.trim().toLowerCase() ===
-          normalizeParcelQuery(draft).toLowerCase()
-      ) {
-        return placeEndpoint(place);
+      if (place) {
+        const draftNorm = normalizeParcelQuery(draft).toLowerCase();
+        const labelNorm = place.label.trim().toLowerCase();
+        if (
+          !draftNorm ||
+          labelNorm === draftNorm ||
+          labelNorm.includes(draftNorm) ||
+          draftNorm.includes(labelNorm)
+        ) {
+          return placeEndpoint(place);
+        }
       }
       return null;
     },
@@ -515,10 +582,27 @@ export function RoutePanel({
       </header>
 
       <p className="muted small route-lead">
-        Paste From and To
-        {placesEnabled ? ', or pick a Google Place' : ''}
-        , then click Show the way.
+        Type From and To parcel IDs
+        {placesEnabled ? ' or places' : ''}
+        — no map click needed — then Show the way.
       </p>
+
+      <div className="route-modes" role="group" aria-label="Travel mode">
+        <button
+          type="button"
+          className={travelMode === 'car' ? 'active' : ''}
+          onClick={() => setTravelMode('car')}
+        >
+          Car
+        </button>
+        <button
+          type="button"
+          className={travelMode === 'walk' ? 'active' : ''}
+          onClick={() => setTravelMode('walk')}
+        >
+          Walk
+        </button>
+      </div>
 
       <div className="endpoint-stack">
         <EndpointField

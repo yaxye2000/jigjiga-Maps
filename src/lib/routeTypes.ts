@@ -3,7 +3,7 @@ export type ParcelLatLng = { lat: number; lng: number };
 export type RouteOptionId = 'primary' | 'alt1' | 'alt2';
 
 /** App travel mode for destination routing. */
-export type TravelMode = 'car';
+export type TravelMode = 'car' | 'walk';
 
 /** From/To for Directions — parcel registry or Google Place. */
 export type RouteEndpointInput = {
@@ -71,20 +71,21 @@ export function formatDuration(sec: number | null): string {
 
 /**
  * City-street ETA from road metres — not highway.
- * Car ~16 km/h dense streets.
+ * Car ~16 km/h dense streets; walk ~4.8 km/h.
  */
 export function estimateDrivingSeconds(
   distanceMeters: number,
-  _mode: TravelMode = 'car',
+  mode: TravelMode = 'car',
 ): number {
   if (!Number.isFinite(distanceMeters) || distanceMeters <= 0) return 0;
-  const citySpeedKmh = 16;
+  const citySpeedKmh = mode === 'walk' ? 4.8 : 16;
   return distanceMeters / (citySpeedKmh / 3.6);
 }
 
 /**
  * Prefer a city-street ETA when the router returns a highway-fast time.
  * Keeps parcel-to-parcel times realistic inside Jigjiga.
+ * Walking always uses pedestrian speed (ignore car-router durations).
  */
 export function cityTravelSeconds(
   distanceMeters: number | null,
@@ -95,6 +96,7 @@ export function cityTravelSeconds(
     distanceMeters != null && Number.isFinite(distanceMeters)
       ? estimateDrivingSeconds(distanceMeters, mode)
       : null;
+  if (mode === 'walk') return fromDistance;
   if (
     routerSeconds == null ||
     !Number.isFinite(routerSeconds) ||
@@ -107,8 +109,8 @@ export function cityTravelSeconds(
   return Math.max(routerSeconds, fromDistance);
 }
 
-export function travelModeLabel(_mode: TravelMode = 'car'): string {
-  return 'Car';
+export function travelModeLabel(mode: TravelMode = 'car'): string {
+  return mode === 'walk' ? 'Walk' : 'Car';
 }
 
 export function formatRouteSummary(r: {

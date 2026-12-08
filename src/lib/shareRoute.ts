@@ -26,16 +26,17 @@ export function buildDirectionsShareText(
   mode: TravelMode,
 ): string {
   const url = buildAppDirectionsUrl(from, to, mode);
-  return `Jigjiga Maps directions (Car)\n${url}`;
+  const label = mode === 'walk' ? 'Walk' : 'Car';
+  return `Jigjiga Maps directions (${label})\n${url}`;
 }
 
 export function parseDirectionsHash(
   hash: string = typeof window !== 'undefined' ? window.location.hash : '',
 ): SharedDirections | null {
   const raw = hash.replace(/^#/, '').trim();
-  // dir/lat,lng/lat,lng/car (legacy motorbike links open as car)
+  // dir/lat,lng/lat,lng/car|walk (legacy motorbike links open as car)
   const m = raw.match(
-    /^dir\/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\/(car|motorbike)$/i,
+    /^dir\/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\/(car|walk|motorbike)$/i,
   );
   if (!m) return null;
   const from = { lat: Number(m[1]), lng: Number(m[2]) };
@@ -45,7 +46,9 @@ export function parseDirectionsHash(
   ) {
     return null;
   }
-  return { from, to, mode: 'car' };
+  const rawMode = m[5].toLowerCase();
+  const mode: TravelMode = rawMode === 'walk' ? 'walk' : 'car';
+  return { from, to, mode };
 }
 
 export async function shareDirectionsInApp(

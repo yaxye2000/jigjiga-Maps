@@ -24,25 +24,10 @@ export function MapFooter({
     <footer className="jm-map-footer" aria-label="Map footer">
       <div className="jm-map-footer-left">
         <span className="jm-map-footer-credit">
-          Map data ©{new Date().getFullYear()} Google
-          {basemapLabel ? ` · ${basemapLabel}` : ''}
+          {basemapLabel
+            ? basemapLabel
+            : `Map data ©${new Date().getFullYear()}`}
         </span>
-        <a
-          className="jm-map-footer-link"
-          href="https://www.google.com/intl/en_us/help/terms_maps.html"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Terms
-        </a>
-        <a
-          className="jm-map-footer-link"
-          href="https://policies.google.com/privacy"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Privacy
-        </a>
         {shareHint ? (
           <span className="jm-map-footer-hint">{shareHint}</span>
         ) : null}

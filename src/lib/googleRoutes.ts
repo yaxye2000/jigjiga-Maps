@@ -34,22 +34,28 @@ function pathFromGoogleRoute(route: {
 async function requestGoogleRoutes(
   origin: ParcelLatLng,
   destination: ParcelLatLng,
+  mode: TravelMode = 'car',
 ) {
   const { Route } = (await google.maps.importLibrary(
     'routes',
   )) as google.maps.RoutesLibrary;
 
+  const travelMode =
+    mode === 'walk'
+      ? ('WALKING' as unknown as google.maps.TravelMode)
+      : ('DRIVING' as unknown as google.maps.TravelMode);
+
   return Route.computeRoutes({
     origin,
     destination,
-    travelMode: 'DRIVING' as unknown as google.maps.TravelMode,
+    travelMode,
     fields: ['path', 'distanceMeters', 'durationMillis'],
     ...({ computeAlternativeRoutes: true } as object),
   });
 }
 
 /**
- * Google Routes API — primary + alternatives for driving.
+ * Google Routes API — primary + alternatives for car or walk.
  */
 export async function computeParcelRoutes(
   origin: ParcelLatLng,
@@ -62,11 +68,15 @@ export async function computeParcelRoutes(
     distanceMeters?: number;
   };
 
-  const res = await requestGoogleRoutes(origin, destination);
+  const res = await requestGoogleRoutes(origin, destination, mode);
   const routes = res.routes as GRoute[] | undefined;
 
   if (!routes?.length) {
-    throw new Error('No driving route found between these parcels.');
+    throw new Error(
+      mode === 'walk'
+        ? 'No walking route found between these parcels.'
+        : 'No driving route found between these parcels.',
+    );
   }
 
   const labels = ['Primary', 'Alternative 1', 'Alternative 2'] as const;
@@ -118,7 +128,7 @@ export async function computeParcelRoutes(
   return {
     options,
     onRoadNetwork: true,
-    travelMode: 'car',
+    travelMode: mode,
   };
 }
 

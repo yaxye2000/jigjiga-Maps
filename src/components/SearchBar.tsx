@@ -10,20 +10,28 @@ type Props = {
   namedRoads: RoadAddress[];
   searchReady: boolean;
   placesEnabled?: boolean;
+  recent?: AddressRecord[];
+  directionsActive?: boolean;
   onSelectParcel: (a: AddressRecord) => void;
   onSelectRoad: (r: RoadAddress) => void;
   onSelectPlace?: (p: PlaceHit) => void;
+  onDirections?: () => void;
 };
 
 function matchParcels(addresses: AddressRecord[], q: string): AddressRecord[] {
   const x = q.trim().toLowerCase();
   if (!x) return [];
+  const compact = x.replace(/\s+/g, '');
+  const noHyphen = compact.replace(/-/g, '');
   const tokens = x.split(/\s+/).filter(Boolean);
   const scored = addresses
     .map((a) => {
       const id = a.id.toLowerCase();
       const upi = a.upi.toLowerCase();
       const file = a.fileNo.toLowerCase();
+      const idCompact = id.replace(/-/g, '');
+      const upiCompact = upi.replace(/-/g, '');
+      const fileCompact = file.replace(/-/g, '');
       const hay = [
         id,
         upi,
@@ -36,11 +44,29 @@ function matchParcels(addresses: AddressRecord[], q: string): AddressRecord[] {
       ]
         .join(' ')
         .toLowerCase();
-      const exact = id === x || upi === x || file === x;
+      const exact =
+        id === x ||
+        upi === x ||
+        file === x ||
+        id === compact ||
+        upi === compact ||
+        file === compact ||
+        idCompact === noHyphen ||
+        upiCompact === noHyphen ||
+        fileCompact === noHyphen;
+      const prefix =
+        id.startsWith(x) ||
+        upi.startsWith(x) ||
+        file.startsWith(x) ||
+        idCompact.startsWith(noHyphen) ||
+        upiCompact.startsWith(noHyphen);
       const hit =
-        exact || hay.includes(x) || tokens.every((tok) => hay.includes(tok));
+        exact ||
+        prefix ||
+        hay.includes(x) ||
+        tokens.every((tok) => hay.includes(tok));
       if (!hit) return null;
-      return { a, score: exact ? 0 : 1 };
+      return { a, score: exact ? 0 : prefix ? 1 : 2 };
     })
     .filter((x): x is { a: AddressRecord; score: number } => Boolean(x))
     .sort((p, q) => p.score - q.score)
@@ -60,36 +86,45 @@ export function SearchBar({
   namedRoads,
   searchReady,
   placesEnabled = false,
+  recent = [],
+  directionsActive = false,
   onSelectParcel,
   onSelectRoad,
   onSelectPlace,
+  onDirections,
 }: Props) {
   const [q, setQ] = useState('');
   const [hint, setHint] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const parcels = useMemo(() => matchParcels(addresses, q), [addresses, q]);
   const roads = useMemo(() => matchRoads(namedRoads, q), [namedRoads, q]);
   const { places, loading: placesLoading } = usePlaceSuggestions(
     q,
     placesEnabled && searchReady && q.trim().length >= 2,
   );
-  const open = q.trim().length > 0;
+  const querying = q.trim().length > 0;
+  const showRecent = focused && !querying && recent.length > 0;
+  const open = querying || showRecent;
 
   const pickParcel = (a: AddressRecord) => {
     onSelectParcel(a);
     setQ('');
     setHint(null);
+    setFocused(false);
   };
 
   const pickRoad = (r: RoadAddress) => {
     onSelectRoad(r);
     setQ('');
     setHint(null);
+    setFocused(false);
   };
 
   const pickPlace = (p: PlaceHit) => {
     onSelectPlace?.(p);
     setQ('');
     setHint(null);
+    setFocused(false);
   };
 
   const applyFirst = () => {
@@ -113,7 +148,7 @@ export function SearchBar({
   };
 
   return (
-    <div className="search">
+    <div className={`search jm-gmaps-search ${open ? 'is-open' : ''}`}>
       <div className="search-shell">
         <form
           className="search-form"
@@ -122,6 +157,9 @@ export function SearchBar({
             applyFirst();
           }}
         >
+          <span className="search-leading" aria-hidden>
+            ⌕
+          </span>
           <input
             type="search"
             value={q}
@@ -129,95 +167,156 @@ export function SearchBar({
               setQ(e.target.value);
               setHint(null);
             }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => {
+              window.setTimeout(() => setFocused(false), 160);
+            }}
             placeholder={
               searchReady
                 ? placesEnabled
-                  ? 'Search address, parcel or place'
-                  : 'Search address or parcel'
+                  ? 'Search parcels, places…'
+                  : 'Search parcels or addresses…'
                 : 'Indexing parcels…'
             }
             disabled={!searchReady}
             aria-label="Search address, parcel or place"
             autoComplete="off"
           />
-          <button type="submit" className="btn" disabled={!searchReady}>
-            Search
-          </button>
+          {q.trim() ? (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label="Clear search"
+              onClick={() => {
+                setQ('');
+                setHint(null);
+              }}
+            >
+              ×
+            </button>
+          ) : null}
+          {onDirections ? (
+            <button
+              type="button"
+              className={`search-dir ${directionsActive ? 'active' : ''}`}
+              onClick={onDirections}
+              title="Directions"
+              aria-label="Open directions"
+              aria-pressed={directionsActive}
+            >
+              ↗
+            </button>
+          ) : (
+            <button type="submit" className="btn search-go" disabled={!searchReady}>
+              Search
+            </button>
+          )}
         </form>
       </div>
+
       {open && (
         <ul className="search-results">
-          {parcels.length > 0 && (
+          {showRecent && (
+            <>
+              <li className="search-section" aria-hidden>
+                Recent
+              </li>
+              {recent.map((a) => (
+                <li key={`recent-${a.id}`}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      pickParcel(a);
+                    }}
+                  >
+                    <strong>{a.upi}</strong>
+                    <span>
+                      {a.blockNo || a.commune}
+                      {a.fileNo ? ` · File ${a.fileNo}` : ''}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </>
+          )}
+
+          {querying && parcels.length > 0 && (
             <li className="search-section" aria-hidden>
               Parcels
             </li>
           )}
-          {parcels.map((a) => (
-            <li key={a.id}>
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  pickParcel(a);
-                }}
-              >
-                <strong>{a.upi}</strong>
-                <span>
-                  {a.fileNo ? `File ${a.fileNo}` : shortStreetAddress(a)}
-                  {a.owner ? ` · ${a.owner}` : ''}
-                  {a.blockNo ? ` · ${a.blockNo}` : ''}
-                </span>
-              </button>
-            </li>
-          ))}
-          {roads.length > 0 && (
+          {querying &&
+            parcels.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickParcel(a);
+                  }}
+                >
+                  <strong>{a.upi}</strong>
+                  <span>
+                    {a.fileNo ? `File ${a.fileNo}` : shortStreetAddress(a)}
+                    {a.owner ? ` · ${a.owner}` : ''}
+                    {a.blockNo ? ` · ${a.blockNo}` : ''}
+                  </span>
+                </button>
+              </li>
+            ))}
+
+          {querying && roads.length > 0 && (
             <li className="search-section" aria-hidden>
               Roads
             </li>
           )}
-          {roads.map((r) => (
-            <li key={r.id}>
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  pickRoad(r);
-                }}
-              >
-                <strong>Road</strong>
-                <span>{r.name}</span>
-              </button>
-            </li>
-          ))}
-          {placesEnabled && (places.length > 0 || placesLoading) && (
+          {querying &&
+            roads.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickRoad(r);
+                  }}
+                >
+                  <strong>Road</strong>
+                  <span>{r.name}</span>
+                </button>
+              </li>
+            ))}
+
+          {querying && placesEnabled && (places.length > 0 || placesLoading) && (
             <li className="search-section" aria-hidden>
               Places
             </li>
           )}
-          {placesLoading && places.length === 0 && (
+          {querying && placesLoading && places.length === 0 && (
             <li className="search-empty">Looking up places…</li>
           )}
-          {places.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  pickPlace(p);
-                }}
-              >
-                <strong>{p.label}</strong>
-                <span>{p.secondary || 'Google Places'}</span>
-              </button>
-            </li>
-          ))}
-          {parcels.length === 0 &&
+          {querying &&
+            places.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickPlace(p);
+                  }}
+                >
+                  <strong>{p.label}</strong>
+                  <span>{p.secondary || 'Google Places'}</span>
+                </button>
+              </li>
+            ))}
+
+          {querying &&
+            parcels.length === 0 &&
             roads.length === 0 &&
             places.length === 0 &&
             !placesLoading && (
-              <li className="search-empty">
-                No match for “{q.trim()}”
-              </li>
+              <li className="search-empty">No match for “{q.trim()}”</li>
             )}
         </ul>
       )}

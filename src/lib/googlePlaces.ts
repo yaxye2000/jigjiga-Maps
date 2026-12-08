@@ -189,13 +189,13 @@ export async function fetchPlaceSuggestions(
 export function googleMapsDirUrl(
   origin: { lat: number; lng: number },
   destination: { lat: number; lng: number },
-  _mode: 'car' = 'car',
+  mode: 'car' | 'walk' = 'car',
 ): string {
   return (
     `https://www.google.com/maps/dir/?api=1` +
     `&origin=${origin.lat},${origin.lng}` +
     `&destination=${destination.lat},${destination.lng}` +
-    `&travelmode=driving`
+    `&travelmode=${mode === 'walk' ? 'walking' : 'driving'}`
   );
 }
 
