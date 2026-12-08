@@ -1,3 +1,5 @@
+import { useI18n } from '../lib/LanguageContext';
+
 type Props = {
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -17,37 +19,39 @@ export function MapToolbar({
   onFullscreen,
   layersOpen,
 }: Props) {
+  const { t } = useI18n();
+
   const tools: {
     label: string;
     title: string;
     onClick: () => void;
     active?: boolean;
   }[] = [
-    { label: '+', title: 'Zoom in', onClick: onZoomIn },
-    { label: '−', title: 'Zoom out', onClick: onZoomOut },
-    { label: '◎', title: 'Current location / selected parcel', onClick: onLocate },
+    { label: '+', title: t('zoomIn'), onClick: onZoomIn },
+    { label: '−', title: t('zoomOut'), onClick: onZoomOut },
+    { label: '◎', title: t('locate'), onClick: onLocate },
     {
       label: '◫',
-      title: 'Map layers',
+      title: t('mapLayers'),
       onClick: onLayers,
       active: layersOpen,
     },
-    { label: '⤢', title: 'Full screen', onClick: onFullscreen },
-    { label: '⌖', title: 'Reset map view', onClick: onReset },
+    { label: '⤢', title: t('fullscreen'), onClick: onFullscreen },
+    { label: '⌖', title: t('resetView'), onClick: onReset },
   ];
 
   return (
-    <div className="jm-toolbar" role="toolbar" aria-label="Map tools">
-      {tools.map((t) => (
+    <div className="jm-toolbar" role="toolbar" aria-label={t('mapLayers')}>
+      {tools.map((tool) => (
         <button
-          key={t.title}
+          key={tool.title}
           type="button"
-          className={`jm-tool ${t.active ? 'active' : ''}`}
-          title={t.title}
-          aria-label={t.title}
-          onClick={t.onClick}
+          className={`jm-tool ${tool.active ? 'active' : ''}`}
+          title={tool.title}
+          aria-label={tool.title}
+          onClick={tool.onClick}
         >
-          {t.label}
+          {tool.label}
         </button>
       ))}
     </div>

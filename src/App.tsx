@@ -33,6 +33,7 @@ import {
   type RouteOptionId,
   type TravelMode,
 } from './lib/routeTypes';
+import { useI18n } from './lib/LanguageContext';
 import {
   parseDirectionsHash,
   shareDirectionsInApp,
@@ -73,8 +74,8 @@ export default function App() {
   const [layersOpen, setLayersOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [language, setLanguage] = useState<'en' | 'fr'>('en');
   const [recent, setRecent] = useState<AddressRecord[]>([]);
+  const { t } = useI18n();
   const [mobileTab, setMobileTab] = useState<
     'map' | 'directions' | 'layers'
   >('map');
@@ -211,9 +212,7 @@ export default function App() {
         setActiveRouteId('primary');
         setLayers((prev) => (prev.streets ? prev : { ...prev, streets: true }));
         if (!result.onRoadNetwork) {
-          setRouteError(
-            'Street router unavailable — showing a direct line. Try again or add a Google API key.',
-          );
+          setRouteError(t('streetUnavailable'));
         }
       } catch (e) {
         setDestinationRoutes(null);
@@ -222,7 +221,7 @@ export default function App() {
         setRouteLoading(false);
       }
     },
-    [data?.roadsFC],
+    [data?.roadsFC, t],
   );
 
   const onSelectPlace = useCallback(
@@ -244,12 +243,14 @@ export default function App() {
         destinationRoutes.to,
         destinationRoutes.travelMode,
       );
-      setFooterShareHint(result === 'shared' ? 'Shared' : 'Link copied');
+      setFooterShareHint(
+        result === 'shared' ? t('shared') : t('linkCopied'),
+      );
       window.setTimeout(() => setFooterShareHint(null), 2200);
     } catch {
       setFooterShareHint(null);
     }
-  }, [destinationRoutes]);
+  }, [destinationRoutes, t]);
 
   const sharedDirHandled = useRef(false);
   // Open shared in-app directions links (#dir/...)
@@ -381,8 +382,6 @@ export default function App() {
   const shell = (
     <div className="jm-app">
       <AppHeader
-        language={language}
-        onLanguage={setLanguage}
         menuOpen={menuOpen}
         onToggleMenu={() => setMenuOpen((v) => !v)}
         onHelp={() => setHelpOpen(true)}
@@ -510,9 +509,9 @@ export default function App() {
         <nav className="jm-mobile-nav" aria-label="Primary">
           {(
             [
-              ['map', 'Map'],
-              ['directions', 'Directions'],
-              ['layers', 'Layers'],
+              ['map', t('mapTab')],
+              ['directions', t('directions')],
+              ['layers', t('layersTab')],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -528,15 +527,15 @@ export default function App() {
       </div>
 
       {menuOpen && (
-        <div className="jm-menu" role="dialog" aria-label="Menu">
+        <div className="jm-menu" role="dialog" aria-label={t('menu')}>
           <div className="jm-menu-card">
             <div className="jm-layers-head">
-              <h3>Workspace</h3>
+              <h3>{t('workspace')}</h3>
               <button
                 type="button"
                 className="jm-icon-btn"
                 onClick={() => setMenuOpen(false)}
-                aria-label="Close menu"
+                aria-label={t('closeMenu')}
               >
                 ×
               </button>
@@ -550,7 +549,7 @@ export default function App() {
                 setMenuOpen(false);
               }}
             >
-              Registry overview
+              {t('registryOverview')}
             </button>
             <button
               type="button"
@@ -560,7 +559,7 @@ export default function App() {
                 setMenuOpen(false);
               }}
             >
-              Export CSV
+              {t('exportCsv')}
             </button>
             <button
               type="button"
@@ -570,7 +569,7 @@ export default function App() {
                 setMenuOpen(false);
               }}
             >
-              Export GeoJSON
+              {t('exportGeoJson')}
             </button>
             <p className="muted small">
               Source CRS EPSG:20138 · display WGS84 ·{' '}
@@ -581,25 +580,20 @@ export default function App() {
       )}
 
       {helpOpen && (
-        <div className="jm-menu" role="dialog" aria-label="Help">
+        <div className="jm-menu" role="dialog" aria-label={t('help')}>
           <div className="jm-menu-card">
             <div className="jm-layers-head">
-              <h3>About Jigjiga Maps</h3>
+              <h3>{t('aboutTitle')}</h3>
               <button
                 type="button"
                 className="jm-icon-btn"
                 onClick={() => setHelpOpen(false)}
-                aria-label="Close help"
+                aria-label={t('closeHelp')}
               >
                 ×
               </button>
             </div>
-            <p className="muted small">
-              Official city addressing workspace for searching CIVIS parcels,
-              viewing planning land use, and routing between real registry
-              locations. Map imagery and routes use your configured providers;
-              parcel identities come from the municipal registry.
-            </p>
+            <p className="muted small">{t('aboutBody')}</p>
           </div>
         </div>
       )}

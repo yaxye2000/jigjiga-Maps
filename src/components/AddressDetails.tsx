@@ -5,6 +5,8 @@ import {
   civicServicesForParcel,
   shortStreetAddress,
 } from '../lib/addressModel';
+import { useI18n } from '../lib/LanguageContext';
+import type { MessageKey } from '../lib/i18n';
 
 type Tab = 'identity' | 'spatial' | 'services' | 'history';
 
@@ -16,32 +18,29 @@ type Props = {
   onMore?: () => void;
 };
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'identity', label: 'Identity' },
-  { id: 'spatial', label: 'Spatial' },
-  { id: 'services', label: 'Services' },
-  { id: 'history', label: 'History' },
+const TAB_KEYS: { id: Tab; labelKey: MessageKey }[] = [
+  { id: 'identity', labelKey: 'tabIdentity' },
+  { id: 'spatial', labelKey: 'tabSpatial' },
+  { id: 'services', labelKey: 'tabServices' },
+  { id: 'history', labelKey: 'tabHistory' },
 ];
 
-const IDENTITY_FIELDS = [
-  { key: 'city', label: 'City' },
-  { key: 'commune', label: 'Subcity' },
-  { key: 'street', label: 'Street Name' },
-  { key: 'blockNo', label: 'Block No' },
-  { key: 'upi', label: 'Unique Parcel ID' },
-  { key: 'owner', label: 'Owner' },
-  { key: 'phone', label: 'Phone' },
-  { key: 'landUse', label: 'Land Use' },
+const IDENTITY_FIELD_KEYS = [
+  { key: 'city', labelKey: 'fieldCity' as const },
+  { key: 'commune', labelKey: 'fieldSubcity' as const },
+  { key: 'street', labelKey: 'fieldStreet' as const },
+  { key: 'blockNo', labelKey: 'fieldBlock' as const },
+  { key: 'upi', labelKey: 'fieldUpi' as const },
+  { key: 'owner', labelKey: 'fieldOwner' as const },
+  { key: 'phone', labelKey: 'fieldPhone' as const },
+  { key: 'landUse', labelKey: 'fieldLandUse' as const },
 ] as const;
 
-const SERVICE_META: Record<
-  string,
-  { n: string; title: string }
-> = {
-  tax: { n: '01', title: 'Property tax' },
-  permit: { n: '02', title: 'Building permit' },
-  water: { n: '03', title: 'Water service' },
-  waste: { n: '04', title: 'Waste collection' },
+const SERVICE_KEYS: Record<string, { n: string; titleKey: MessageKey }> = {
+  tax: { n: '01', titleKey: 'serviceTax' },
+  permit: { n: '02', titleKey: 'servicePermit' },
+  water: { n: '03', titleKey: 'serviceWater' },
+  waste: { n: '04', titleKey: 'serviceWaste' },
 };
 
 function dash(v: string | null | undefined): string {
@@ -54,14 +53,15 @@ export function AddressDetails({
   onClose,
   onZoom,
 }: Props) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<Tab>('identity');
   const street = shortStreetAddress(address);
   const landUseRaw = (address.detailLan || address.zone || '').trim();
   const landUse = landUseRaw.replace(/^([A-Za-z]+)(\d+)$/, '$1-$2') || landUseRaw;
   const badge = address.matched ? 'MATCHED' : address.status;
   const subtitle = address.matched
-    ? 'Matched Dudahiddi registry parcel · searchable address'
-    : 'Registry parcel · searchable address';
+    ? t('matchedSubtitle')
+    : t('parcelSubtitle');
 
   const [easting, northing] = useMemo(
     () => wgs84ToAdindan(address.lng, address.lat),
@@ -73,7 +73,7 @@ export function AddressDetails({
     [address.upi],
   );
 
-  const values: Record<(typeof IDENTITY_FIELDS)[number]['key'], string> = {
+  const values: Record<(typeof IDENTITY_FIELD_KEYS)[number]['key'], string> = {
     city: dash(address.city),
     commune: dash(address.commune),
     street,
@@ -95,28 +95,28 @@ export function AddressDetails({
   return (
     <article className="pai">
       <div className="pai-chrome">
-        <p className="pai-product">Parcel &amp; Address Intelligence</p>
+        <p className="pai-product">{t('paiProduct')}</p>
         <button
           type="button"
           className="pai-close"
           onClick={onClose}
-          aria-label="Close details"
+          aria-label={t('closeDetails')}
         >
           ×
         </button>
       </div>
 
-      <div className="pai-tabs" role="tablist" aria-label="Parcel intelligence">
-        {TABS.map((t) => (
+      <div className="pai-tabs" role="tablist" aria-label={t('paiProduct')}>
+        {TAB_KEYS.map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? 'active' : ''}
-            onClick={() => setTab(t.id)}
+            aria-selected={tab === item.id}
+            className={tab === item.id ? 'active' : ''}
+            onClick={() => setTab(item.id)}
           >
-            {t.label}
+            {t(item.labelKey)}
           </button>
         ))}
       </div>
@@ -135,19 +135,19 @@ export function AddressDetails({
         <div className="pai-body">
           <div className="pai-scroll">
             <ol className="pai-card pai-identity">
-              {IDENTITY_FIELDS.map((field, i) => (
+              {IDENTITY_FIELD_KEYS.map((field, i) => (
                 <li key={field.key}>
                   <span className="pai-n">
                     {String(i + 1).padStart(2, '0')}
                   </span>
-                  <span className="pai-k">{field.label}</span>
+                  <span className="pai-k">{t(field.labelKey)}</span>
                   <strong className="pai-v">{values[field.key]}</strong>
                 </li>
               ))}
             </ol>
 
             <div className="pai-search">
-              Search:{' '}
+              {t('searchLabel')}{' '}
               <strong>
                 {searchBits.length ? searchBits.join(' · ') : address.upi}
               </strong>
@@ -159,10 +159,10 @@ export function AddressDetails({
                 className="pai-outline"
                 onClick={() => setTab('spatial')}
               >
-                Inspect geometry →
+                {t('inspectGeometry')}
               </button>
               <button type="button" className="pai-cta" onClick={zoom}>
-                ✦ Zoom to this address
+                {t('zoomAddress')}
               </button>
             </div>
           </div>
@@ -174,15 +174,15 @@ export function AddressDetails({
           <div className="pai-scroll">
             <div className="pai-metric-grid">
               <div className="pai-metric">
-                <span>Centroid — Easting (m)</span>
+                <span>{t('easting')}</span>
                 <strong>{easting.toFixed(2)}</strong>
               </div>
               <div className="pai-metric">
-                <span>Centroid — Northing (m)</span>
+                <span>{t('northing')}</span>
                 <strong>{northing.toFixed(2)}</strong>
               </div>
               <div className="pai-metric wide">
-                <span>Shape Area (m²)</span>
+                <span>{t('shapeArea')}</span>
                 <strong>
                   {address.shapeArea != null
                     ? `${address.shapeArea.toFixed(1)} m²`
@@ -197,22 +197,22 @@ export function AddressDetails({
                 <strong>Adindan / UTM 38N (EPSG:20138)</strong>
               </div>
               <div>
-                <span>Street association</span>
+                <span>{t('streetAssoc')}</span>
                 <strong>{dash(address.streetId)}</strong>
               </div>
               <div>
-                <span>Urban block</span>
+                <span>{t('urbanBlock')}</span>
                 <strong>{dash(address.blockNo)}</strong>
               </div>
               <div>
-                <span>Source land use</span>
+                <span>{t('sourceLandUse')}</span>
                 <strong>{dash(address.detailLan)}</strong>
               </div>
             </div>
 
             <div className="pai-actions">
               <button type="button" className="pai-cta" onClick={zoom}>
-                ✦ Zoom to this address
+                {t('zoomAddress')}
               </button>
             </div>
           </div>
@@ -224,37 +224,36 @@ export function AddressDetails({
           <div className="pai-scroll">
             <div className="pai-upi">
               <div>
-                <span>Join key — Parcel UPI</span>
+                <span>{t('joinKey')}</span>
                 <strong>{address.upi}</strong>
               </div>
-              <span className="pai-live">LIVE LINK</span>
+              <span className="pai-live">{t('liveLink')}</span>
             </div>
 
-            <p className="pai-section">Civic service links</p>
+            <p className="pai-section">{t('civicLinks')}</p>
             <div className="pai-service-grid">
               {services.map((s) => {
-                const meta = SERVICE_META[s.id];
+                const meta = SERVICE_KEYS[s.id];
                 return (
                   <div key={s.id} className="pai-service">
                     <div className="pai-service-top">
                       <span className="pai-n">{meta.n}</span>
                       <span className={`pai-chip ${s.connected ? 'ok' : ''}`}>
-                        {s.connected ? 'CONNECTED' : 'OFFLINE'}
+                        {s.connected ? t('connected') : t('offline')}
                       </span>
                     </div>
-                    <strong>{meta.title}</strong>
-                    <span className="pai-service-ref">Account · {s.ref}</span>
+                    <strong>{t(meta.titleKey)}</strong>
+                    <span className="pai-service-ref">
+                      {t('account', { ref: s.ref })}
+                    </span>
                   </div>
                 );
               })}
             </div>
-            <p className="pai-note">
-              All four civic systems are linked to this parcel UPI for registry
-              operations.
-            </p>
+            <p className="pai-note">{t('servicesNote')}</p>
             <div className="pai-actions">
               <button type="button" className="pai-cta" onClick={zoom}>
-                ✦ Zoom to this address
+                {t('zoomAddress')}
               </button>
             </div>
           </div>
@@ -265,28 +264,28 @@ export function AddressDetails({
         <div className="pai-body">
           <div className="pai-scroll">
           <div className="pai-history-head">
-            <h4>Project workflow</h4>
-            <p>From preparation to address use.</p>
+            <h4>{t('projectWorkflow')}</h4>
+            <p>{t('workflowLead')}</p>
           </div>
           <ol className="pai-steps">
             <li>
               <div className="pai-step-top">
                 <span className="pai-n">01</span>
                 <div>
-                  <strong>Preparation</strong>
-                  <p>Consultation and master plan</p>
+                  <strong>{t('stepPrep')}</strong>
+                  <p>{t('stepPrepDesc')}</p>
                 </div>
-                <span className="pai-chip ok">DONE</span>
+                <span className="pai-chip ok">{t('done')}</span>
               </div>
             </li>
             <li>
               <div className="pai-step-top">
                 <span className="pai-n">02</span>
                 <div>
-                  <strong>Organisation</strong>
-                  <p>Quadrants and sectors</p>
+                  <strong>{t('stepOrg')}</strong>
+                  <p>{t('stepOrgDesc')}</p>
                 </div>
-                <span className="pai-chip ok">DONE</span>
+                <span className="pai-chip ok">{t('done')}</span>
               </div>
             </li>
             <li>
@@ -296,7 +295,7 @@ export function AddressDetails({
                   <strong>Collection</strong>
                   <p>GPS and mobile application</p>
                 </div>
-                <span className="pai-chip ok">DONE</span>
+                <span className="pai-chip ok">{t('done')}</span>
               </div>
             </li>
             <li>
@@ -306,7 +305,7 @@ export function AddressDetails({
                   <strong>Identification</strong>
                   <p>Road classification and naming</p>
                 </div>
-                <span className="pai-chip ok">DONE</span>
+                <span className="pai-chip ok">{t('done')}</span>
               </div>
               <div className="pai-step-data">
                 Nearest centerline — {street}
@@ -319,7 +318,7 @@ export function AddressDetails({
                   <strong>Numbering</strong>
                   <p>Blocks, buildings and plots</p>
                 </div>
-                <span className="pai-chip ok">DONE</span>
+                <span className="pai-chip ok">{t('done')}</span>
               </div>
               <div className="pai-step-data">
                 {dash(address.blockNo)} · {address.upi}
@@ -332,7 +331,7 @@ export function AddressDetails({
                   <strong>Verification</strong>
                   <p>Data quality checks</p>
                 </div>
-                <span className="pai-chip ok">DONE</span>
+                <span className="pai-chip ok">{t('done')}</span>
               </div>
               <div className="pai-step-data">
                 {address.status} — {address.matched ? 'MATCHED' : 'UNMATCHED'}

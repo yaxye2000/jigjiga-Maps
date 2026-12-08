@@ -1,6 +1,7 @@
 import type { AddressRecord } from '../lib/addressModel';
 import type { RoadAddress } from '../lib/dudahiddiRoadNames';
 import type { PlaceHit } from '../lib/googlePlaces';
+import { useI18n } from '../lib/LanguageContext';
 import {
   type DestinationRoutes,
   type RouteEndpointInput,
@@ -80,12 +81,13 @@ export function DiscoveryPanel({
   onShareRoute,
   recent,
 }: Props) {
+  const { t } = useI18n();
   const showSheet =
     !collapsed &&
     (mode === 'details' || mode === 'directions' || mode === 'explore');
 
   return (
-    <div className="jm-topstack" aria-label="Search and discovery">
+    <div className="jm-topstack" aria-label={t('searchAria')}>
       <div className="jm-topsearch">
         <SearchBar
           addresses={addresses}
@@ -106,10 +108,10 @@ export function DiscoveryPanel({
           className={`jm-sheet ${mode === 'details' ? 'is-details' : ''}`}
           aria-label={
             mode === 'details'
-              ? 'Parcel record'
+              ? t('parcel')
               : mode === 'directions'
-                ? 'Directions'
-                : 'Explore'
+                ? t('directions')
+                : t('explore')
           }
         >
           <div className="jm-sheet-top">
@@ -123,13 +125,13 @@ export function DiscoveryPanel({
                     onMode('discover');
                   }}
                 >
-                  ← Back
+                  {t('back')}
                 </button>
-                <span className="jm-sheet-label">Parcel</span>
+                <span className="jm-sheet-label">{t('parcel')}</span>
               </div>
             ) : mode === 'directions' ? (
               <div className="jm-sheet-title-row">
-                <strong className="jm-sheet-heading">Directions</strong>
+                <strong className="jm-sheet-heading">{t('directions')}</strong>
                 <button
                   type="button"
                   className="jm-sheet-back"
@@ -137,18 +139,18 @@ export function DiscoveryPanel({
                     onMode(selected ? 'details' : 'discover');
                   }}
                 >
-                  Close
+                  {t('close')}
                 </button>
               </div>
             ) : (
               <div className="jm-sheet-title-row">
-                <strong className="jm-sheet-heading">Explore</strong>
+                <strong className="jm-sheet-heading">{t('explore')}</strong>
                 <button
                   type="button"
                   className="jm-sheet-back"
                   onClick={() => onMode('discover')}
                 >
-                  Close
+                  {t('close')}
                 </button>
               </div>
             )}
@@ -156,8 +158,8 @@ export function DiscoveryPanel({
               type="button"
               className="jm-sheet-collapse"
               onClick={() => onCollapsed(true)}
-              aria-label="Minimize panel"
-              title="Minimize"
+              aria-label={t('minimize')}
+              title={t('minimize')}
             >
               ▬
             </button>
@@ -195,34 +197,28 @@ export function DiscoveryPanel({
 
             {mode === 'explore' && (
               <div className="jm-explore">
-                <p className="jm-kicker">Registry overview</p>
-                <h3>City coverage</h3>
-                <p className="muted small">
-                  Live CIVIS matched parcels and planning layers currently loaded
-                  in this workspace.
-                </p>
+                <p className="jm-kicker">{t('registryOverview')}</p>
+                <h3>{t('cityCoverage')}</h3>
+                <p className="muted small">{t('exploreLead')}</p>
                 <div className="jm-metric-grid">
                   <div>
                     <strong>{metrics.parcels.toLocaleString()}</strong>
-                    <span>Parcels</span>
+                    <span>{t('metricParcels')}</span>
                   </div>
                   <div>
                     <strong>{metrics.owners.toLocaleString()}</strong>
-                    <span>Owners on file</span>
+                    <span>{t('metricOwners')}</span>
                   </div>
                   <div>
                     <strong>{metrics.blocks.toLocaleString()}</strong>
-                    <span>Blocks</span>
+                    <span>{t('metricBlocks')}</span>
                   </div>
                   <div>
                     <strong>{metrics.registries}</strong>
-                    <span>Registries</span>
+                    <span>{t('metricRegistries')}</span>
                   </div>
                 </div>
-                <p className="jm-note">
-                  Nearby public facilities appear here when a municipal POI feed
-                  is connected.
-                </p>
+                <p className="jm-note">{t('exploreNote')}</p>
               </div>
             )}
           </div>
@@ -236,10 +232,10 @@ export function DiscoveryPanel({
           onClick={() => onCollapsed(false)}
         >
           {mode === 'directions'
-            ? 'Show directions'
+            ? t('showDirections')
             : mode === 'details'
-              ? 'Show parcel'
-              : 'Show panel'}
+              ? t('showParcel')
+              : t('showPanel')}
         </button>
       )}
     </div>

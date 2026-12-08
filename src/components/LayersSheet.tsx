@@ -1,4 +1,5 @@
 import { DISTRICTS } from '../lib/districts';
+import { useI18n } from '../lib/LanguageContext';
 import { districtBoundsToWgs84 } from '../lib/reproject';
 import type { BasemapId, LayerToggles } from './ControlsPanel';
 
@@ -21,27 +22,36 @@ export function LayersSheet({
   onBasemap,
   onDistrict,
 }: Props) {
+  const { t } = useI18n();
   if (!open) return null;
 
+  const overlayLabels = [
+    ['parcels', t('layerParcels')],
+    ['streets', t('layerRoads')],
+    ['landuse', t('layerLanduse')],
+    ['blocks', t('layerBlocks')],
+    ['districts', t('layerDistricts')],
+  ] as const;
+
   return (
-    <div className="jm-layers" role="dialog" aria-label="Map layers">
+    <div className="jm-layers" role="dialog" aria-label={t('mapLayers')}>
       <div className="jm-layers-head">
         <div>
-          <p className="jm-kicker">Map</p>
-          <h3>Layers & basemap</h3>
+          <p className="jm-kicker">{t('layersKicker')}</p>
+          <h3>{t('layersTitle')}</h3>
         </div>
         <button
           type="button"
           className="jm-icon-btn"
           onClick={onClose}
-          aria-label="Close layers"
+          aria-label={t('closeLayers')}
         >
           ×
         </button>
       </div>
 
       <section>
-        <h4>Basemap</h4>
+        <h4>{t('basemap')}</h4>
         <div className="jm-basemap-grid">
           <button
             type="button"
@@ -49,7 +59,7 @@ export function LayersSheet({
             onClick={() => onBasemap('satellite')}
           >
             <span className="preview sat" />
-            Satellite
+            {t('satellite')}
           </button>
           <button
             type="button"
@@ -57,22 +67,14 @@ export function LayersSheet({
             onClick={() => onBasemap('streets')}
           >
             <span className="preview street" />
-            Street map
+            {t('streetMap')}
           </button>
         </div>
       </section>
 
       <section>
-        <h4>Overlays</h4>
-        {(
-          [
-            ['parcels', 'Parcel boundaries'],
-            ['streets', 'Roads'],
-            ['landuse', 'Land use outlines'],
-            ['blocks', 'Blocks'],
-            ['districts', 'Administrative boundaries'],
-          ] as const
-        ).map(([key, label]) => (
+        <h4>{t('overlays')}</h4>
+        {overlayLabels.map(([key, label]) => (
           <label key={key} className="jm-switch">
             <span>{label}</span>
             <input
@@ -87,7 +89,7 @@ export function LayersSheet({
       </section>
 
       <section>
-        <h4>Jump to district</h4>
+        <h4>{t('jumpDistrict')}</h4>
         <div className="jm-chip-row">
           {DISTRICTS.map((d) => (
             <button

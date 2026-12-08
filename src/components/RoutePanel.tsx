@@ -7,12 +7,12 @@ import {
   formatMeters,
   formatRouteSummary,
   routeStatusLine,
-  travelModeLabel,
   type DestinationRoutes,
   type RouteEndpointInput,
   type RouteOptionId,
   type TravelMode,
 } from '../lib/routeTypes';
+import { useI18n } from '../lib/LanguageContext';
 import { shareDirectionsInApp } from '../lib/shareRoute';
 import { usePlaceSuggestions } from '../hooks/usePlaceSuggestions';
 
@@ -195,6 +195,7 @@ function EndpointField({
   onMapPick: () => void;
   onClear: () => void;
 }) {
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [showHits, setShowHits] = useState(false);
 
@@ -239,7 +240,7 @@ function EndpointField({
           <span className="endpoint-role">{role}</span>
           <div className="endpoint-tools">
             <button type="button" className="linkish" onClick={onMapPick}>
-              Map pick
+              {t('mapPick')}
             </button>
             {draft.trim() && (
               <button
@@ -250,7 +251,7 @@ function EndpointField({
                   requestAnimationFrame(() => inputRef.current?.focus());
                 }}
               >
-                Clear
+                {t('clear')}
               </button>
             )}
           </div>
@@ -294,8 +295,8 @@ function EndpointField({
             }}
             placeholder={
               placesEnabled
-                ? `Type parcel ID or place — Enter to use`
-                : `Type ${role.toLowerCase()} parcel ID — Enter to use`
+                ? t('pasteParcelPlaces')
+                : t('pasteParcel', { role: role.toLowerCase() })
             }
             autoComplete="off"
             spellCheck={false}
@@ -307,7 +308,7 @@ function EndpointField({
           <ul className="route-hits endpoint-hits">
             {hits.length > 0 && (
               <li className="route-hits-section" aria-hidden>
-                Parcels
+                {t('parcels')}
               </li>
             )}
             {hits.map((a) => {
@@ -333,7 +334,7 @@ function EndpointField({
                     <strong>{a.upi}</strong>
                     <span>
                       {labelFor(a)}
-                      {banned ? ' · already used' : ''}
+                      {banned ? t('alreadyUsed') : ''}
                     </span>
                   </button>
                 </li>
@@ -341,11 +342,11 @@ function EndpointField({
             })}
             {placesEnabled && (places.length > 0 || placesLoading) && (
               <li className="route-hits-section" aria-hidden>
-                Places
+                {t('places')}
               </li>
             )}
             {placesLoading && places.length === 0 && (
-              <li className="route-hits-empty">Looking up places…</li>
+              <li className="route-hits-empty">{t('lookingUpPlaces')}</li>
             )}
             {places.map((p) => (
               <li key={p.id}>
@@ -358,7 +359,7 @@ function EndpointField({
                   }}
                 >
                   <strong>{p.label}</strong>
-                  <span>{p.secondary || 'Google Places'}</span>
+                  <span>{p.secondary || t('googlePlaces')}</span>
                 </button>
               </li>
             ))}
@@ -383,6 +384,9 @@ export function RoutePanel({
   onFocusParcel,
   onShareRoute,
 }: Props) {
+  const { t } = useI18n();
+  const modeLabel = (mode: TravelMode) =>
+    mode === 'walk' ? t('walk') : t('car');
   const byId = useMemo(
     () => new Map(addresses.map((a) => [a.id, a] as const)),
     [addresses],
@@ -471,19 +475,13 @@ export function RoutePanel({
     const from = resolveEndpoint(fromDraft, fromPlace);
     if (!from) {
       setLocalError(
-        placesEnabled
-          ? 'From not found — pick a parcel or Places suggestion.'
-          : 'From parcel not found — check the ID and try again.',
+        placesEnabled ? t('fromNotFoundPlaces') : t('fromNotFound'),
       );
       return;
     }
     const to = resolveEndpoint(toDraft, toPlace, from.id ?? null);
     if (!to) {
-      setLocalError(
-        placesEnabled
-          ? 'To not found — pick a parcel or Places suggestion.'
-          : 'To parcel not found — check the ID and try again.',
-      );
+      setLocalError(placesEnabled ? t('toNotFoundPlaces') : t('toNotFound'));
       return;
     }
     if (
@@ -491,14 +489,14 @@ export function RoutePanel({
       to.id &&
       from.id === to.id
     ) {
-      setLocalError('From and To must be different.');
+      setLocalError(t('sameEnds'));
       return;
     }
     if (
       Math.abs(from.lat - to.lat) < 1e-7 &&
       Math.abs(from.lng - to.lng) < 1e-7
     ) {
-      setLocalError('From and To must be different locations.');
+      setLocalError(t('sameLocations'));
       return;
     }
 
@@ -522,6 +520,7 @@ export function RoutePanel({
     byId,
     onFocusParcel,
     onCompute,
+    t,
   ]);
 
   const swapEnds = () => {
@@ -546,10 +545,10 @@ export function RoutePanel({
         routes.to,
         routes.travelMode,
       );
-      setShareHint(result === 'shared' ? 'Shared' : 'Link copied');
+      setShareHint(result === 'shared' ? t('shared') : t('linkCopied'));
       onShareRoute?.();
     } catch {
-      setShareHint('Could not share — try Copy again');
+      setShareHint(t('shareFailed'));
     }
   };
 
@@ -557,8 +556,8 @@ export function RoutePanel({
     <section className="panel route-panel">
       <header className="route-header">
         <div>
-          <p className="panel-kicker">Destination</p>
-          <h3>Route finder</h3>
+          <p className="panel-kicker">{t('destination')}</p>
+          <h3>{t('routeFinder')}</h3>
         </div>
         {(fromDraft || toDraft || routes) && (
           <button
@@ -576,37 +575,35 @@ export function RoutePanel({
               onClear();
             }}
           >
-            Reset
+            {t('reset')}
           </button>
         )}
       </header>
 
       <p className="muted small route-lead">
-        Type From and To parcel IDs
-        {placesEnabled ? ' or places' : ''}
-        — no map click needed — then Show the way.
+        {placesEnabled ? t('routeLeadPlaces') : t('routeLead')}
       </p>
 
-      <div className="route-modes" role="group" aria-label="Travel mode">
+      <div className="route-modes" role="group" aria-label={t('travelMode')}>
         <button
           type="button"
           className={travelMode === 'car' ? 'active' : ''}
           onClick={() => setTravelMode('car')}
         >
-          Car
+          {t('car')}
         </button>
         <button
           type="button"
           className={travelMode === 'walk' ? 'active' : ''}
           onClick={() => setTravelMode('walk')}
         >
-          Walk
+          {t('walk')}
         </button>
       </div>
 
       <div className="endpoint-stack">
         <EndpointField
-          role="From"
+          role={t('from')}
           badge="A"
           accent="from"
           addresses={addresses}
@@ -657,15 +654,15 @@ export function RoutePanel({
           <button
             type="button"
             className="route-swap"
-            title="Swap From and To"
-            aria-label="Swap From and To"
+            title={t('swapEnds')}
+            aria-label={t('swapEnds')}
             onClick={swapEnds}
           >
             ⇅
           </button>
         </div>
         <EndpointField
-          role="To"
+          role={t('to')}
           badge="B"
           accent="to"
           addresses={addresses}
@@ -718,8 +715,10 @@ export function RoutePanel({
           onClick={runRoute}
         >
           {routeLoading
-            ? `Finding ${travelModeLabel(travelMode).toLowerCase()} routes…`
-            : 'Show the way'}
+            ? t('findingRoutes', {
+                mode: modeLabel(travelMode).toLowerCase(),
+              })
+            : t('showTheWay')}
         </button>
       </div>
 
@@ -727,12 +726,12 @@ export function RoutePanel({
         <p className="muted small route-hint">
           {!normalizeParcelQuery(fromDraft)
             ? placesEnabled
-              ? 'Set From — parcel ID, Map pick, or Places'
-              : 'Set From — paste a parcel ID or use Map pick'
+              ? t('setFromPlaces')
+              : t('setFrom')
             : !normalizeParcelQuery(toDraft)
               ? placesEnabled
-                ? 'Set To — parcel ID, Map pick, or Places'
-                : 'Set To — paste a different parcel ID'
+                ? t('setToPlaces')
+                : t('setTo')
               : null}
         </p>
       )}
@@ -745,11 +744,11 @@ export function RoutePanel({
         <div className="route-results">
           <div className="route-results-head">
             <p className="route-alts-title">
-              {travelModeLabel(routes.travelMode)} routes
+              {t('routesTitle', { mode: modeLabel(routes.travelMode) })}
             </p>
             <span className="route-results-count">
-              {routes.options.length} option
-              {routes.options.length === 1 ? '' : 's'}
+              {routes.options.length}{' '}
+              {routes.options.length === 1 ? t('option') : t('options')}
             </span>
           </div>
 
@@ -765,7 +764,9 @@ export function RoutePanel({
                 >
                   <div className="route-alt-top">
                     <strong>{o.label}</strong>
-                    {selected && <span className="route-alt-pill">Active</span>}
+                    {selected && (
+                      <span className="route-alt-pill">{t('active')}</span>
+                    )}
                   </div>
                   <div className="route-alt-metrics">
                     <span>{formatMeters(o.distanceMeters)}</span>
@@ -783,12 +784,12 @@ export function RoutePanel({
           <div className="route-summary">
             <strong>{formatRouteSummary(active)}</strong>
             <span>
-              {travelModeLabel(routes.travelMode)} ·{' '}
+              {modeLabel(routes.travelMode)} ·{' '}
               {routeStatusLine(routes, active)}
             </span>
             {active.roadNames.length > 0 && (
               <span className="route-roads">
-                Roads: {active.roadNames.join(' · ')}
+                {t('roads')}: {active.roadNames.join(' · ')}
               </span>
             )}
           </div>
@@ -800,7 +801,7 @@ export function RoutePanel({
                 className="btn btn-compact"
                 onClick={() => void handleShare()}
               >
-                Share route
+                {t('shareRoute')}
               </button>
             </div>
           )}

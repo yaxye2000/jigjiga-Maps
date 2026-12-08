@@ -3,6 +3,7 @@ import type { AddressRecord } from '../lib/addressModel';
 import { shortStreetAddress } from '../lib/addressModel';
 import type { RoadAddress } from '../lib/dudahiddiRoadNames';
 import type { PlaceHit } from '../lib/googlePlaces';
+import { useI18n } from '../lib/LanguageContext';
 import { usePlaceSuggestions } from '../hooks/usePlaceSuggestions';
 
 type Props = {
@@ -93,6 +94,7 @@ export function SearchBar({
   onSelectPlace,
   onDirections,
 }: Props) {
+  const { t } = useI18n();
   const [q, setQ] = useState('');
   const [hint, setHint] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
@@ -141,9 +143,7 @@ export function SearchBar({
       return;
     }
     setHint(
-      q.trim()
-        ? `No match for “${q.trim()}”.`
-        : 'Type a parcel ID, place, or owner name.',
+      q.trim() ? t('noMatch', { q: q.trim() }) : t('typeToSearch'),
     );
   };
 
@@ -174,19 +174,19 @@ export function SearchBar({
             placeholder={
               searchReady
                 ? placesEnabled
-                  ? 'Search parcels, places…'
-                  : 'Search parcels or addresses…'
-                : 'Indexing parcels…'
+                  ? t('searchPlaceholderPlaces')
+                  : t('searchPlaceholder')
+                : t('searchIndexing')
             }
             disabled={!searchReady}
-            aria-label="Search address, parcel or place"
+            aria-label={t('searchAria')}
             autoComplete="off"
           />
           {q.trim() ? (
             <button
               type="button"
               className="search-clear"
-              aria-label="Clear search"
+              aria-label={t('searchClear')}
               onClick={() => {
                 setQ('');
                 setHint(null);
@@ -200,15 +200,15 @@ export function SearchBar({
               type="button"
               className={`search-dir ${directionsActive ? 'active' : ''}`}
               onClick={onDirections}
-              title="Directions"
-              aria-label="Open directions"
+              title={t('directions')}
+              aria-label={t('openDirections')}
               aria-pressed={directionsActive}
             >
               ↗
             </button>
           ) : (
             <button type="submit" className="btn search-go" disabled={!searchReady}>
-              Search
+              {t('searchGo')}
             </button>
           )}
         </form>
@@ -219,7 +219,7 @@ export function SearchBar({
           {showRecent && (
             <>
               <li className="search-section" aria-hidden>
-                Recent
+                {t('recent')}
               </li>
               {recent.map((a) => (
                 <li key={`recent-${a.id}`}>
@@ -243,7 +243,7 @@ export function SearchBar({
 
           {querying && parcels.length > 0 && (
             <li className="search-section" aria-hidden>
-              Parcels
+              {t('parcels')}
             </li>
           )}
           {querying &&
@@ -268,7 +268,7 @@ export function SearchBar({
 
           {querying && roads.length > 0 && (
             <li className="search-section" aria-hidden>
-              Roads
+              {t('roads')}
             </li>
           )}
           {querying &&
@@ -281,7 +281,7 @@ export function SearchBar({
                     pickRoad(r);
                   }}
                 >
-                  <strong>Road</strong>
+                  <strong>{t('road')}</strong>
                   <span>{r.name}</span>
                 </button>
               </li>
@@ -289,11 +289,11 @@ export function SearchBar({
 
           {querying && placesEnabled && (places.length > 0 || placesLoading) && (
             <li className="search-section" aria-hidden>
-              Places
+              {t('places')}
             </li>
           )}
           {querying && placesLoading && places.length === 0 && (
-            <li className="search-empty">Looking up places…</li>
+            <li className="search-empty">{t('lookingUpPlaces')}</li>
           )}
           {querying &&
             places.map((p) => (
@@ -306,7 +306,7 @@ export function SearchBar({
                   }}
                 >
                   <strong>{p.label}</strong>
-                  <span>{p.secondary || 'Google Places'}</span>
+                  <span>{p.secondary || t('googlePlaces')}</span>
                 </button>
               </li>
             ))}
@@ -316,7 +316,7 @@ export function SearchBar({
             roads.length === 0 &&
             places.length === 0 &&
             !placesLoading && (
-              <li className="search-empty">No match for “{q.trim()}”</li>
+              <li className="search-empty">{t('noMatch', { q: q.trim() })}</li>
             )}
         </ul>
       )}

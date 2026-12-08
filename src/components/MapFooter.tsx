@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/LanguageContext';
 import type { ParcelLatLng, TravelMode } from '../lib/routeTypes';
 
 type Props = {
@@ -20,6 +21,8 @@ export function MapFooter({
   basemapLabel,
   shareHint,
 }: Props) {
+  const { t } = useI18n();
+
   return (
     <footer className="jm-map-footer" aria-label="Map footer">
       <div className="jm-map-footer-left">
@@ -39,7 +42,7 @@ export function MapFooter({
             className="jm-map-footer-btn"
             onClick={onDirections}
           >
-            Directions
+            {t('directions')}
           </button>
         ) : null}
         {route && onShare ? (
@@ -48,7 +51,7 @@ export function MapFooter({
             className="jm-map-footer-btn jm-map-footer-btn-primary"
             onClick={onShare}
           >
-            Share route
+            {t('shareRoute')}
           </button>
         ) : null}
       </div>
